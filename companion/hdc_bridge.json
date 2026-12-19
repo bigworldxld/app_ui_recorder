@@ -1,0 +1,9 @@
+{
+  "name": "com.mobiletestrecorder.hdc",
+  "description": "Chrome <-> hdc bridge for HarmonyOS devices",
+  "path": "C:\\Users\\duxu\\Desktop\\ai_eval\\app_ui_recorder\\companion\\hdc-bridge.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://hmdcomchmcklapniimnlegkfapoanamd/"
+  ]
+}

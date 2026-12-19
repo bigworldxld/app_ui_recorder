@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; Register the hdc-bridge native messaging host for Chrome.
+; Replace YOUR_EXTENSION_ID in hdc_bridge.json with your extension's ID
+; (found at chrome://extensions), then run this file.
+
+[HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\com.mobiletestrecorder.hdc]
+@="C:\\Users\\duxu\\Desktop\\ai_eval\\app_ui_recorder\\companion\\hdc_bridge.json"

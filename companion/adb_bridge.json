@@ -1,0 +1,9 @@
+{
+  "name": "com.mobiletestrecorder.adb",
+  "description": "Chrome <-> adb bridge for the APP UI Recorder",
+  "path": "C:\\Users\\duxu\\Desktop\\ai_eval\\app_ui_recorder\\companion\\adb-bridge.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://hmdcomchmcklapniimnlegkfapoanamd/"
+  ]
+}

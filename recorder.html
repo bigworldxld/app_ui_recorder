@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title>APP UI Recorder</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <link rel="stylesheet" href="recorder.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icons/icon32.png" alt="" /><b data-i18n="brandTitle">APP UI Recorder</b><small data-i18n="brandSub">for Android &amp; iOS · by bigworldxld</small></div>
+    <div class="head-right">
+      <button id="homeBtn" class="ghost small hidden" data-i18n="homeBtn" data-i18n-title="homeTitle" title="Home — pick another device or switch between Android and iOS">🏠 Home</button>
+      <button id="psNav" class="small ps-nav" data-i18n="psNav" title="Open a website or an app file on any phone, then record and run tests on it">📱 Phone Simulator — Record &amp; Run</button>
+      <div id="viewSwitch" class="seg hidden" data-i18n-title="viewTitle" title="Recorder: record and run tests · Inspector: only find elements and locators">
+        <button data-view="recorder" class="active" data-i18n="viewRec">⏺ Recorder</button><button data-view="inspector" data-i18n="viewInsp">🔍 Inspector</button>
+      </div>
+      <span id="deviceChip" class="chip hidden"></span>
+      <button id="disconnectBtn" class="ghost small hidden" data-i18n="disconnect">Disconnect</button>
+      <span id="helperChip" class="chip muted" data-i18n="helperChecking" title="Desktop helper status">Helper: checking…</span>
+      <button id="settingsBtn" class="ghost small" data-i18n="settings" data-i18n-title="settings" title="Settings">⚙ Settings</button>
+      <button id="langBtn" class="ghost small" title="Switch language / 切换语言">🌐 中/EN</button>
+    </div>
+  </header>
+
+  <!-- CONNECT -->
+  <main id="connectView" class="connect">
+    <div id="resumeBar" class="resume hidden"><span id="resumeText"></span><button id="resumeBtn" class="primary small" data-i18n="resumeBack">Back to the device →</button></div>
+    <h1 data-i18n="connectTitle">Connect a device to start recording</h1>
+    <p class="muted" data-i18n="connectDesc">Pick the platform, connect a phone, emulator or simulator, and record tests by clicking on its screen.</p>
+    <div class="seg platform" id="platformSwitch">
+      <button data-plat="android" class="active" data-i18n="platAndroid">🤖 Android</button><button data-plat="ios" data-i18n="platIos">📱 iOS</button><button data-plat="harmony" data-i18n="platHarmony">🟠 HarmonyOS</button>
+    </div>
+    <div class="cards">
+      <div class="card big" data-for="android">
+        <div class="badge" data-i18n="badgeNoInstall">No install</div>
+        <h2 data-i18n="usbTitle">🤖 Android phone over USB</h2>
+        <ol class="muted">
+          <li data-i18n="usbStep1">Turn on <b>Developer options → USB debugging</b> on the phone.</li>
+          <li data-i18n="usbStep2">Plug it in with a USB cable.</li>
+          <li data-i18n="usbStep3">Click Connect, pick the phone, then tap <b>Allow</b> on the phone.</li>
+        </ol>
+        <button id="usbConnect" class="primary" data-i18n="usbConnect">Connect Android phone</button>
+        <p id="usbMsg" class="msg"></p>
+      </div>
+      <div class="card big" data-for="android">
+        <div class="badge" data-i18n="badgeNoUsb">No USB cable</div>
+        <h2 data-i18n="wifiTitle">📶 Android over Wi-Fi</h2>
+        <ol class="muted">
+          <li data-i18n="wifiStep1">On the phone: <b>Developer options → Wireless debugging</b> → turn on.</li>
+          <li data-i18n="wifiStep2">Tap <b>Pair device with pairing code</b> — note the <b>IP address, pairing port</b> and the <b>6-digit code</b>.</li>
+          <li data-i18n="wifiStep3">Fill them in below and click <b>Pair</b>. Once paired, the phone shows a <b>connect port</b> — use it to Connect.</li>
+        </ol>
+        <div class="row gap">
+          <input id="wlHost" data-i18n-ph="wifiHostPh" placeholder="Phone IP, e.g. 192.168.1.23" style="flex:2" />
+          <input id="wlPort" data-i18n-ph="wifiPortPh" placeholder="Connect port" type="number" style="flex:1" />
+          <button id="wlConnect" class="primary" data-i18n="wifiConnect">Connect</button>
+        </div>
+        <details style="margin-top:8px">
+          <summary class="small-text muted" data-i18n="wifiPairSummary">Pair a new device (first time only)</summary>
+          <div class="row gap" style="margin-top:6px">
+            <input id="wlPairPort" data-i18n-ph="wifiPairPortPh" placeholder="Pairing port" type="number" style="flex:1" />
+            <input id="wlPairCode" data-i18n-ph="wifiPairCodePh" placeholder="6-digit pairing code" maxlength="6" style="flex:1" />
+            <button id="wlPair" class="primary small" data-i18n="wifiPair">Pair</button>
+          </div>
+        </details>
+        <p class="muted small-text" style="margin-top:6px" data-i18n="wifiNote">Android 10 and below: connect once over USB, run <code>adb tcpip 5555</code>, then fill IP and port 5555 above and Connect. No pairing needed.</p>
+        <p id="wlMsg" class="msg"></p>
+      </div>
+      <div class="card big hidden" data-for="ios">
+        <div class="badge alt" data-i18n="badgeHelper">Desktop helper · Windows &amp; Mac</div>
+        <h2 data-i18n="iosTitle">📱 iPhone over USB</h2>
+        <ol class="muted">
+          <li data-i18n="iosStep1">Plug the iPhone in, unlock it and tap <b>Trust</b>.</li>
+          <li data-i18n="iosStep2">Click <b>Set up iPhone</b> and sign in once with your free Apple ID — the helper prepares the iPhone for testing. No Xcode, no paid account.</li>
+          <li data-i18n="iosStep3">Click <b>Connect</b>. Next time it's just plug in and connect.</li>
+        </ol>
+        <button id="iosSetup" class="primary" data-i18n="iosSetup">Set up iPhone</button>
+        <p id="iosCardMsg" class="msg"></p>
+      </div>
+      <div class="card big" data-for="harmony">
+        <div class="badge" data-i18n="badgeHdc">Huawei hdc</div>
+        <h2 data-i18n="hdcTitle">🤖 HarmonyOS / OpenHarmony over USB or Wi-Fi</h2>
+        <ol class="muted">
+          <li data-i18n="hdcStep1">Install <b>DevEco Studio</b> (ships <code>hdc</code>) and make sure <code>hdc</code> is on your PATH, or set the <code>HDC_PATH</code> environment variable.</li>
+          <li data-i18n="hdcStep2">Connect the phone by USB and turn on <b>Developer mode</b> (tap <b>Build number</b> 7 times → <b>Developer options</b> → <b>USB debugging</b>).</li>
+          <li data-i18n="hdcStep3">Register the hdc bridge (one time): edit <code>companion/hdc_bridge.json</code> with your extension ID, then double-click <code>register-hdc-bridge.reg</code>.</li>
+          <li data-i18n="hdcStep4">Click <b>Refresh devices</b>, pick your device and click <b>Connect</b>.</li>
+        </ol>
+        <div class="row gap">
+          <select id="hdcDevice" style="flex:2"><option value="" data-i18n="hdcNoDev">— no device —</option></select>
+          <button id="hdcRefresh" class="primary small" data-i18n="hdcRefresh">Refresh</button>
+          <button id="hdcConnect" class="primary" data-i18n="hdcConnect">Connect</button>
+        </div>
+        <p class="muted small-text" style="margin-top:6px" data-i18n="hdcNote">Wi-Fi: run <code>hdc tconn &lt;ip&gt;:5555</code> once in a terminal, then the device appears in the list. hdc supports both USB and TCP targets.</p>
+        <p id="hdcMsg" class="msg"></p>
+      </div>
+      <div class="card big">
+        <div class="badge alt" data-i18n="badgeHelper">Desktop helper</div>
+        <h2 id="helperTitle" data-i18n="helperTitle">📱 Emulators, more phones &amp; running scripts</h2>
+        <p id="iosNote" class="muted small-text hidden" data-i18n="helperNote">iOS needs a <b>Mac with Xcode</b>. Simulators are listed below (▶ click to start one); a real iPhone needs to be plugged in and trusted, with Developer Mode on.</p>
+        <p class="muted small-text" data-i18n="helperPowered">Powered by <b>Appium MCP</b>: built-in Android and iOS drivers, automatic WebDriverAgent setup, and the same session is open to Claude.</p>
+        <div id="helperDevices" class="list"><span class="muted" data-i18n="helperChecking2">Checking for the helper…</span></div>
+        <div id="helperForm" class="hidden">
+          <label data-i18n="helperApp">App <input id="hApp" data-i18n-ph="helperAppPh" placeholder="Package / bundle id (optional)" /></label>
+          <label class="hApk" data-i18n="helperAct">Activity <input id="hActivity" data-i18n-ph="helperActPh" placeholder="Main activity (optional)" /></label>
+          <button id="helperStart" class="primary" data-i18n="helperStart">Start session</button>
+        </div>
+        <p id="helperMsg" class="msg"></p>
+        <button id="helperHow" class="ghost small" data-i18n="helperHow">How to install the helper</button>
+      </div>
+      <div class="card big">
+        <div class="badge" data-i18n="badgeNew">New</div>
+        <h2 data-i18n="simTitle">📐 Phone simulator</h2>
+        <p class="muted" data-i18n="simDesc">Pick any phone — iPhone, Pixel, Galaxy, foldables, Surface Duo and more — and see your app at its exact screen size and density. Record tests on it, or run a <b>Device check</b>: launch time, how the app loads and layout problems on each phone.</p>
+        <button id="simHome" class="primary" data-i18n="simChoose">Choose a phone</button>
+        <p id="simHomeMsg" class="msg"></p>
+      </div>
+      <div class="card big">
+        <div class="badge gray" data-i18n="badgeTry">Try it</div>
+        <h2 data-i18n="demoTitle">✨ Demo phone</h2>
+        <p class="muted" data-i18n="demoDesc">A simulated app with a login screen and a list. Good for trying the recorder, locators and code generation.</p>
+        <button id="demoConnect" data-i18n="demoOpen">Open demo phone</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- STUDIO -->
+  <!-- PHONE SIMULATOR — RECORD & RUN -->
+  <main id="phoneSimView" class="connect phonesim hidden">
+    <div id="psResume" class="resume hidden"><span id="psResumeText"></span><button id="psResumeBtn" class="primary small">Back to it →</button></div>
+    <h1>📱 Phone Simulator — Record &amp; Run</h1>
+    <p class="muted">Pick any phone, then open a website or your app on it — at that phone's exact screen size and density. Record tests, add checks, run them and check the layout on other phones.</p>
+    <div class="ps-phone">
+      <div id="psPhonePic" class="ps-pic"></div>
+      <div class="ps-phone-info"><div class="muted small-text">Phone</div><b id="psPhoneName">—</b><div id="psPhoneDesc" class="muted small-text"></div><div id="psModes" class="row gap wrap"></div></div>
+      <button id="psPick" class="small">Change phone</button>
+    </div>
+    <div class="cards">
+      <div class="card big">
+        <div class="badge">No phone needed</div>
+        <h2>🌐 Website</h2>
+        <p class="muted">Any site, as it appears on this phone: screen size, pixel density, mobile browser and touch.</p>
+        <div class="row gap"><input id="psUrl" type="url" placeholder="https://www.example.com" autocomplete="url" /><button id="psOpenSite" class="primary">Open website</button></div>
+        <div id="psRecent" class="row gap wrap small-text"></div>
+        <p id="psSiteMsg" class="msg"></p>
+        <label class="ps-opt small-text"><input type="checkbox" id="psLauncher" /><span>Show the <b>📱 View on phone</b> button at the top of websites — one click shows that page inside a phone, right there</span></label>
+        <div id="psHidden" class="ps-hidden small-text hidden"></div>
+      </div>
+      <div class="card big">
+        <div class="badge alt">Your app file</div>
+        <h2>📦 App</h2>
+        <p class="muted"><b>Android (.apk):</b> installed on your phone over USB or on an emulator, then shown at this phone's size. <b>iPhone/iPad (.zip of the simulator .app):</b> installed in this exact iOS simulator on a Mac.</p>
+        <div class="row gap"><input id="psFile" type="file" accept=".apk,.zip" /><button id="psInstall" class="primary" disabled>Install &amp; open</button></div>
+        <p id="psAppMsg" class="msg"></p>
+      </div>
+    </div>
+    <p class="muted small-text">Then record with <b>⏺ Start</b>, add <b>✔ checks</b>, replay with <b>▶ Run</b>, and try other phones with <b>📐 Device check</b>.</p>
+  </main>
+
+  <main id="studioView" class="studio hidden">
+    <section class="left">
+      <label class="applabel" data-i18n="appUnderTest">App under test</label>
+      <div class="appbar">
+        <select id="appSelect" title="The app your test is for. Only actions inside this app are recorded."></select>
+        <button id="launchApp" class="small" data-i18n="restartApp" title="Restart the selected app from its first screen">↻ Restart app</button>
+      </div>
+      <div id="recRibbon" class="ribbon idle" data-i18n="recIdle">Not recording — clicks only control the phone</div>
+      <div class="modes hidden" id="inspModes">
+        <button data-tool="select" class="active" data-i18n="modeSelect" data-i18n-title="modeSelectTitle" title="Click an element to see its locators — the phone is not touched">🔍 Select element</button>
+        <button data-tool="use" data-i18n="modeUse" data-i18n-title="modeUseTitle" title="Clicks tap the phone so you can move to another screen (nothing is recorded)">👆 Use the phone</button>
+      </div>
+      <div class="modes" id="modes">
+        <button data-mode="interact" class="active" data-i18n="modeInteract" data-i18n-title="modeInteractTitle" title="Tap the phone; click a text field and type on your keyboard (1)">👆 Interact</button>
+        <button data-mode="type" data-i18n="modeType" data-i18n-title="modeTypeTitle" title="Click an element, enter text, and send it to the phone">⌨ 文本输入</button>
+        <button data-mode="assertVisible" data-i18n="modeAssertVis" data-i18n-title="modeAssertVisTitle" title="Add a check that an element is visible (2)">✔ Assert visible</button>
+        <button data-mode="assertText" data-i18n="modeAssertText" data-i18n-title="modeAssertTextTitle" title="Add a check on an element's text (3)">🔤 Assert text</button>
+        <button data-mode="inspect" data-i18n="modeInspect" data-i18n-title="modeInspectTitle" title="See an element's locators without doing anything (4)">🔍 Inspect</button>
+      </div>
+      <div id="simBar" class="simbar hidden">
+        <button id="simBtn" class="small" data-i18n="simBtn" title="Show the app on another phone's screen size and density">📐 Simulate a phone</button>
+        <button id="simReset" class="small ghost hidden" data-i18n="simReset" title="Put this phone's own screen back">↩ Real screen</button>
+        <span id="simInfo" class="siminfo"></span>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone" id="phone">
+          <div id="cutout" class="cutout hidden"></div>
+          <div id="hinge" class="hinge hidden" title="Hinge: this strip isn't visible on the real phone"></div>
+          <img id="screen" alt="Device screen" draggable="false" />
+          <div id="liveWrap" class="livewrap hidden"></div>
+          <div id="liveBadge" class="livebadge hidden" title="Live view: the phone screen is streamed, taps and typing go straight to the phone">● LIVE</div>
+          <div id="hover" class="box hidden"></div>
+          <div id="sel" class="box sel hidden"></div>
+          <div id="cursorPos" class="cursor-pos hidden" aria-live="polite"></div>
+          <div id="screenMsg" class="screen-msg" data-i18n="screenLoading">Loading screen…</div>
+          <div class="busy-badge" data-i18n="busy">⏳ Working on the phone…</div>
+        </div>
+      </div>
+      <div id="elbar" class="elbar">
+        <div id="elInfo" class="elinfo"><span class="muted" data-i18n="elHover">Hover over the screen to see each element and its locator.</span></div>
+        <div id="typePop" class="typebar hidden">
+          <div id="typeTarget" class="small-text"></div>
+          <div class="row gap">
+            <div id="typeEcho" class="type-echo" title="What you've typed"></div>
+            <button type="button" id="typeDone" class="primary small" data-i18n="typeDone">✓ Done (Enter)</button>
+            <button type="button" id="typeCancel" class="ghost small" data-i18n="typeCancel">Cancel (Esc)</button>
+          </div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button data-act="back" data-i18n="tbBack" title="Back">◀ Back</button>
+        <button data-swipe="up" title="Swipe up (scroll down)">⇡</button>
+        <button data-swipe="down" title="Swipe down (scroll up)">⇣</button>
+        <button data-swipe="left" title="Swipe left">⇠</button>
+        <button data-swipe="right" title="Swipe right">⇢</button>
+        <button data-act="wait" data-i18n="tbWait" title="Add a 1 second wait (while recording)">⏱ Wait</button>
+        <button id="refreshBtn" data-i18n="tbRefresh" title="Refresh the screen (R) — also restarts the live view if it froze">⟳</button>
+        <label class="inline" data-i18n="tbFollow" data-i18n-title="tbFollowTitle" title="Keep the screen and its elements in step with the phone when it changes by itself (loading, animations, things you do on the phone)"><input type="checkbox" id="live" checked /> Follow phone</label>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="recbar" id="recbar">
+        <div class="recbtns">
+          <button id="recStart" class="rec" data-i18n="recStart">⏺ Start recording</button>
+          <button id="recPause" class="hidden" data-i18n="recPause">⏸ Pause</button>
+          <button id="recResume" class="rec hidden" data-i18n="recResume">⏺ Resume</button>
+          <button id="recStop" class="hidden" data-i18n="recStop">⏹ Stop</button>
+        </div>
+        <div id="recStatus" class="recstatus"><span class="muted" data-i18n="recReady">Ready</span></div>
+        <label id="recFreshWrap" class="inline small-text" data-i18n-title="recFreshTitle" title="Adds a first step that restarts the app, so the test always starts from the same screen"><input type="checkbox" id="recFresh" checked /> <span data-i18n="recFresh">Start from a fresh app launch</span></label>
+      </div>
+      <div id="recChoice" class="choice hidden">
+        <span data-i18n="unsaved">You have unsaved actions.</span>
+        <button id="recNew" class="small rec" data-i18n="recNew">Start a new recording</button>
+        <button id="recAppend" class="small" data-i18n="recAppend">Continue this one</button>
+        <button id="recChoiceCancel" class="ghost small" data-i18n="cancel">Cancel</button>
+      </div>
+      <section id="textInputPanel" class="text-input-panel card hidden" aria-live="polite">
+        <div class="small-text muted" data-i18n="textInputTargetLabel">文本输入目标</div>
+        <strong id="textInputTarget">—</strong>
+        <label for="textInputValue" data-i18n="textInputValueLabel">要输入的文本</label>
+        <textarea id="textInputValue" rows="4" data-i18n-ph="textInputValuePh" placeholder="支持数字、字母、中文和其他符号"></textarea>
+        <div class="row gap wrap">
+          <button type="button" id="textInputDone" class="primary" data-i18n="textInputDone">完成并发送</button>
+          <button type="button" id="textInputCancel" class="ghost" data-i18n="textInputCancel">取消</button>
+        </div>
+        <div id="textInputStatus" class="msg" role="status" aria-live="polite"></div>
+      </section>
+
+      <nav class="tabs">
+        <button data-tab="recorder" class="active" data-i18n="tabRecorder">⏺ Recorder <span id="stepCount"></span></button>
+        <button data-tab="library" data-i18n="tabLibrary">📚 Library <span id="libCount"></span></button>
+        <button data-tab="run" data-i18n="tabRun">▶ Run</button>
+        <button data-tab="code" data-i18n="tabExport">&lt;/&gt; Export</button>
+        <button data-tab="locators" data-i18n="tabLocators">🔍 Locators</button>
+        <button data-tab="clipboard" id="clipboardTab">双向复制</button>
+        <button data-tab="terminal" id="terminalTab">🖥 终端</button>
+        <button data-tab="devcheck" data-i18n="tabDevcheck" title="Launch the app on many phone sizes: launch time, loading filmstrip and layout problems">📐 Device check</button>
+        <button data-tab="ai" class="ai-only hidden" data-i18n="tabAI">✨ AI</button>
+        <button data-tab="testcase" class="ai-only hidden" data-i18n="tabTestCase">Test case</button>
+      </nav>
+
+      <div id="tab-clipboard" class="tab">
+        <div id="clipboardUnavailable" class="card">
+          <h2>双向复制</h2>
+          <p id="clipboardHint" class="muted">请先连接支持 Native Messaging 的 Android 或华为手机。</p>
+        </div>
+        <div id="androidClipboard" class="card hidden">
+          <h2>Android 双向复制</h2>
+          <p id="androidClipboardHint" class="muted"></p>
+          <button id="scrcpyToggle" class="primary" aria-pressed="false">开启双向复制</button>
+          <div id="scrcpyMsg" class="msg" role="status" aria-live="polite"></div>
+        </div>
+        <div id="harmonyClipboard" class="card hidden">
+          <h2>华为手机粘贴板</h2>
+          <div class="row gap wrap">
+            <button id="harmonyClipboardGet">获取华为手机粘贴板</button>
+          </div>
+          <label for="harmonyClipboardText">要同步的文本</label>
+          <textarea id="harmonyClipboardText" rows="7" placeholder="获取到的手机粘贴板会显示在这里，也可以输入要发送到手机的内容。"></textarea>
+          <div class="row gap wrap">
+            <button id="harmonyClipboardSend" class="primary">发送</button>
+          </div>
+          <div id="harmonyClipboardMsg" class="msg" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- TERMINAL -->
+      <div id="tab-terminal" class="tab">
+        <p class="muted small-text">在本机执行 adb / hdc / 系统命令。adb、hdc 需要先注册 Native Messaging 桥（见 README §2.2）。</p>
+        <div class="row gap wrap">
+          <select id="termMode" title="选择 shell 类型">
+            <option value="adb">adb shell（Android）</option>
+            <option value="hdc">hdc shell（HarmonyOS）</option>
+            <option value="local">本机命令</option>
+          </select>
+          <select id="termDevice" title="选择设备"></select>
+          <input id="termCwd" class="hidden" placeholder="工作目录（可留空）" />
+          <button id="termConnect" class="primary">连接</button>
+          <button id="termStop" class="ghost">⏹ 停止</button>
+          <button id="termClear" class="ghost">清空</button>
+        </div>
+        <pre id="termOut" class="term-out"></pre>
+        <div class="term-row">
+          <span id="termPrompt" class="term-prompt">$</span>
+          <input id="termInput" autocomplete="off" spellcheck="false" placeholder="输入命令后按 Enter 执行；↑/↓ 翻历史" />
+        </div>
+        <div id="termStatus" class="msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- DEVICE CHECK -->
+      <div id="tab-devcheck" class="tab">
+        <p class="muted small-text" data-i18n="dcDesc">Starts the app fresh on each phone below — this phone shows each one's screen size and density in turn — and reports how long the first screen takes, a filmstrip of the app loading, and layout problems. The phone's own screen is put back at the end.</p>
+        <div class="row gap wrap"><span data-i18n="dcApp">App: <b id="dcApp">—</b></span><span class="muted small-text" data-i18n="dcAppNote">(the App under test, on the left)</span></div>
+        <div id="dcModels" class="dc-models"></div>
+        <div class="row gap wrap">
+          <button id="dcAdd" class="small" data-i18n="dcAdd">＋ Add phones</button>
+          <button id="dcQuick" class="small ghost" title="Popular sizes: Pixel, Galaxy S, Galaxy A, Fold cover and inner screen, Surface Duo spanned, a small phone" data-i18n="dcQuick">Popular set</button>
+          <button id="dcClear" class="small ghost" data-i18n="dcClear">Clear</button>
+          <label class="inline small-text"><input type="checkbox" id="dcFilm" checked /> <span data-i18n="dcFilm">Filmstrip</span></label>
+          <label class="inline small-text"><input type="checkbox" id="dcLayout" checked /> <span data-i18n="dcLayout">Layout checks</span></label>
+        </div>
+        <div class="row gap">
+          <button id="dcRun" class="primary" data-i18n="dcRun">▶ Run device check</button>
+          <button id="dcStop" class="hidden" data-i18n="dcStop">⏹ Stop</button>
+          <button id="dcReport" class="ghost small hidden" title="Save the results as a web page you can share" data-i18n="dcReport">⬇ Download report</button>
+          <span id="dcStatus" class="muted small-text"></span>
+        </div>
+        <div id="dcResults" class="dc-results"></div>
+      </div>
+
+      <!-- RECORDER -->
+      <div id="tab-recorder" class="tab active">
+        <div class="row gap">
+          <input id="testName" data-i18n-ph="testNamePh" placeholder="Test name, e.g. Login with valid user" />
+          <button id="saveTest" class="primary" disabled data-i18n="saveTest">💾 Save to Library</button>
+        </div>
+        <div id="dirtyNote" class="muted small-text hidden" data-i18n="unsavedChanges">Unsaved changes</div>
+        <ol id="steps" class="steps"></ol>
+        <div id="noSteps" class="empty-state">
+          <div class="big" data-i18n="emptyBig">⏺</div>
+          <p data-i18n="empty1">Click <b>“Start recording”</b>, then use the phone screen on the left. Every tap, text you type, swipe and Back is recorded as an action.</p>
+          <p class="muted" data-i18n="empty2">While not recording you can click around freely to reach the screen where your test should start — nothing is recorded.</p>
+          <p class="muted" data-i18n="empty3">Add checks with <b>✔ Assert visible</b> and <b>🔤 Assert text</b>.</p>
+        </div>
+        <div class="row gap wrap" id="stepsActions">
+          <button id="runCurrent" class="small" data-i18n="runThis">▶ Run this test</button>
+          <button id="clearSteps" class="ghost small danger" data-i18n="clear">🗑 Clear</button>
+          <button id="stepsToTestCase" class="small ai-only hidden" data-i18n="createTc">📝 Create test case</button>
+        </div>
+        <details id="codePreviewBox" class="codeprev">
+          <summary data-i18n="codePreview">Code preview <select id="previewFw" class="small-select"></select></summary>
+          <pre id="codePreview"></pre>
+        </details>
+      </div>
+
+      <!-- LIBRARY -->
+      <div id="tab-library" class="tab">
+        <div class="stats">
+          <div class="stat"><div class="n" id="stTotal">0</div><div class="l" data-i18n="savedTests">Saved tests</div></div>
+          <div class="stat"><div class="n ok" id="stPass">0</div><div class="l" data-i18n="passed">Passed</div></div>
+          <div class="stat"><div class="n bad" id="stFail">0</div><div class="l" data-i18n="failed">Failed</div></div>
+          <div class="stat"><div class="n" id="stNot">0</div><div class="l" data-i18n="notRun">Not run</div></div>
+        </div>
+        <div class="row gap">
+          <input id="libSearch" data-i18n-ph="searchPh" placeholder="Search tests…" />
+          <button id="runAll" class="primary small" data-i18n="runAll">▶ Run all</button>
+          <label class="small filebtn"><span data-i18n="importLib">⬆ Import</span><input type="file" id="importFile" accept=".json" hidden /></label>
+        </div>
+        <div id="libList" class="lib"></div>
+      </div>
+
+      <!-- RUN -->
+      <div id="tab-run" class="tab">
+        <div class="targets">
+          <div class="row"><b data-i18n="runOn">Run on</b>
+            <span class="row gap" style="margin:0">
+              <button id="addUsbTarget" class="small" title="Connect another Android phone over USB to run on it too" data-i18n="addUsb">+ Add USB phone</button>
+              <button id="addDemoTarget" class="small hidden" data-i18n="addDemo">+ Add demo phone</button>
+              <button id="refreshTargets" class="ghost small" title="Look for devices again">⟳</button>
+            </span></div>
+          <div id="targetList" class="targetlist"></div>
+          <p id="targetHint" class="muted small-text"></p>
+        </div>
+        <div id="lanes" class="lanes hidden"></div>
+        <div id="runBar" class="runbar idle">
+          <span class="dot"></span>
+          <span id="runText" data-i18n="runNothing">Nothing running. Run a test from the Recorder or the Library.</span>
+          <select id="runSpeed" class="small-select" title="Pause between steps">
+            <option value="slow" data-i18n="speedSlow">Slow</option><option value="normal" selected data-i18n="speedNormal">Normal</option><option value="fast" data-i18n="speedFast">Fast</option>
+          </select>
+          <label class="inline small-text" title="Close the app and open it again before each test, so every test starts from the app's first screen"><input type="checkbox" id="runFresh" checked /> <span data-i18n="runFresh">Fresh app start</span></label>
+          <button id="runStop" class="small danger" disabled data-i18n="runStop">⏹ Stop</button>
+        </div>
+        <ol id="runSteps" class="steps"></ol>
+        <button id="applyHealed" class="small hidden" data-i18n="saveHealed">↻ Save healed locators to the test</button>
+        <pre id="runLog" class="terminal"></pre>
+        <h3 data-i18n="recentRuns">Recent runs</h3>
+        <table class="history"><thead><tr><th data-i18n="hTest">Test</th><th data-i18n="hResult">Result</th><th data-i18n="hSteps">Steps</th><th data-i18n="hTime">Time</th><th data-i18n="hWhen">When</th></tr></thead><tbody id="runHistory"></tbody></table>
+      </div>
+
+      <!-- EXPORT -->
+      <div id="tab-code" class="tab">
+        <p class="muted small-text" data-i18n="exportDesc">Exports the test open in the Recorder.</p>
+        <div class="row gap wrap">
+          <select id="framework"></select>
+          <input id="customFramework" class="hidden" placeholder="Describe the framework, e.g. Robot Framework + AppiumLibrary" />
+        </div>
+        <div class="row gap wrap ai-only hidden">
+          <label class="inline"><input type="checkbox" id="useAI" /> Refine with AI</label>
+          <label class="inline"><input type="checkbox" id="pageObjects" /> Page Object Model</label>
+          <input id="aiNotes" placeholder="Extra instructions for AI (optional)" />
+        </div>
+        <div class="row gap">
+          <button id="generateBtn" class="primary" data-i18n="genCode">Generate code</button>
+          <span id="genInfo" class="muted"></span>
+        </div>
+        <textarea id="code" class="code" spellcheck="false" data-i18n-ph="codePh" placeholder="Generated code appears here. You can edit it before running."></textarea>
+        <div class="row gap wrap">
+          <button id="copyCode" class="small" data-i18n="copy">Copy</button>
+          <button id="downloadCode" class="small" data-i18n="download">Download</button>
+          <button id="exportJson" class="small" data-i18n="testJson">⬇ Test JSON</button>
+          <button id="runScript" class="primary small" title="Runs the script with its framework through the desktop helper" data-i18n="runScript">▶ Run script</button>
+          <input id="runCommand" data-i18n-ph="runCmdPh" placeholder="Run command override, e.g. robot {file}" />
+        </div>
+        <div id="logPanel" class="log hidden">
+          <div class="row"><b id="logTitle" data-i18n="run">Run</b>
+            <span><button id="stopRun" class="ghost small" data-i18n="stop">Stop</button><button id="closeLog" class="ghost small">✕</button></span></div>
+          <pre id="log"></pre>
+        </div>
+      </div>
+
+      <div id="tab-inspector" class="tab">
+        <div class="ai-toolbar">
+          <div class="seg" id="iTools">
+            <button data-itool="select" class="active" title="Select Elements — click the phone to inspect, nothing is tapped" data-i18n="iSelect">⬚ Select Elements</button><button data-itool="use" title="Tap / Swipe — clicks go to the phone (nothing is recorded)" data-i18n="iUse">👆 Tap / Swipe</button>
+          </div>
+          <span class="ai-sep"></span>
+          <button id="iBack" class="ai-btn" title="Press Back">◀</button>
+          <button id="iRefresh" class="ai-btn" title="Refresh source &amp; screenshot">⟳</button>
+          <button id="iSearch" class="ai-btn" data-i18n-title="searchEl" title="Search for element">🔎</button>
+          <button id="copyXml" class="ai-btn" title="Copy XML source">📋</button>
+          <button id="showXml" class="ai-btn" title="Show XML source" aria-controls="xmlSource" aria-expanded="false">XML</button>
+          <button id="saveShot" class="ai-btn" title="Download screenshot">⬇</button>
+          <span class="grow"></span>
+          <label class="inline small-text">Code <select id="inspFw" class="small-select"></select></label>
+        </div>
+        <div class="ai-panes">
+          <div class="ai-pane">
+            <div class="ai-head"><span data-i18n="selectedEl">Selected Element</span></div>
+            <div id="inspDetails" class="ai-details"><p class="muted empty" data-i18n="selectHint">Select an element on the phone or in the source to begin.</p></div>
+          </div>
+          <div class="ai-pane">
+            <div class="ai-head"><span data-i18n="appSource">App Source <span id="treeCount" class="muted"></span></span>
+              <span><button id="treeExpand" class="ghost small" title="Expand all" aria-label="Expand all elements">⊞</button><button id="treeCollapse" class="ghost small" title="Collapse all" aria-label="Collapse all elements">⊟</button></span></div>
+            <input id="treeSearch" class="ai-filter" data-i18n-ph="filterPh" placeholder="Filter by text, id, description or class…" />
+            <div id="tree" class="tree"></div>
+            <div id="xmlSource" class="xml-source tree hidden" aria-label="XML source"></div>
+          </div>
+        </div>
+        <dialog id="searchDlg" class="ai-dialog">
+          <form method="dialog" id="searchForm">
+            <h3 data-i18n="searchEl">Search for element</h3>
+            <label data-i18n="locator">Locator strategy
+              <select id="sStrategy">
+                <option value="id">id</option><option value="xpath">xpath</option><option value="accessibility id">accessibility id</option>
+                <option value="class name">class name</option><option value="-android uiautomator">-android uiautomator</option><option value="-ios predicate string">-ios predicate string</option>
+              </select></label>
+            <label data-i18n="selector">Selector <textarea id="sSelector" rows="3" placeholder="e.g. com.example:id/login"></textarea></label>
+            <div id="sResults" class="ai-results"></div>
+            <div class="row gap end"><button type="button" id="sGo" class="primary small" data-i18n="search">Search</button><button value="cancel" class="ghost small" data-i18n="close">Close</button></div>
+          </form>
+        </dialog>
+      </div>
+
+      <div id="tab-locators" class="tab">
+        <div id="inspector"><p class="muted empty" data-i18n="selectHint">Hover over the phone to see elements. Click in 🔍 Inspect mode (or Alt+click) to pin one here.</p></div>
+      </div>
+
+      <div id="tab-ai" class="tab">
+        <h3 data-i18n="tabAI">Create a test with AI</h3>
+        <textarea id="aiGoal" rows="3" placeholder="Describe the test, e.g. “Log in with a wrong password and check the error message”."></textarea>
+        <div class="row gap wrap">
+          <button id="aiRun" class="primary">▶ Run &amp; record</button>
+          <button id="aiSuggest">✨ Suggest test cases for this screen</button>
+          <label class="inline"><input type="checkbox" id="aiConfirm" /> Ask before each action</label>
+          <label class="inline">Max steps <input type="number" id="aiMax" value="20" min="1" max="60" class="num" /></label>
+        </div>
+        <div id="aiLive" class="ailive hidden"></div>
+        <div id="aiSuggestions"></div>
+      </div>
+
+      <div id="tab-testcase" class="tab">
+        <div class="row gap wrap">
+          <button id="tcCreate" class="primary" data-i18n="createTc">📝 Create test case from the recorded steps</button>
+          <label class="inline"><input type="checkbox" id="tcUseAI" checked /> Write it with AI</label>
+        </div>
+        <div id="tcView"><p class="muted empty" data-i18n="tcHint">Record a flow, then create a formal test case.</p></div>
+        <div id="tcActions" class="row gap wrap hidden">
+          <button id="tcCopyMd" class="small">Copy Markdown</button>
+          <button id="tcDownloadMd" class="small">Download .md</button>
+          <button id="tcDownloadCsv" class="small">Download CSV</button>
+          <button id="tcToCode" class="small">Generate automation code →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SETTINGS -->
+  <dialog id="settingsDlg">
+    <form method="dialog" id="settingsForm">
+      <h2 data-i18n="settingsTitle">Settings</h2>
+      <h3 data-i18n="look">Look</h3>
+      <label class="inline"><input type="checkbox" id="darkTheme" /> <span data-i18n="dark">Dark theme</span></label>
+      <div id="aiSettings">
+      <h3 data-i18n="aiBeta">AI (beta)</h3>
+      <label class="inline"><input type="checkbox" id="aiEnabled" /> <span data-i18n="aiShow">Show AI features (create tests with AI, test case writer, refine code)</span></label>
+      <label data-i18n="provider">Provider
+        <select id="aiProvider"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI-compatible</option><option value="ollama">Ollama (local)</option></select>
+      </label>
+      <label data-i18n="model">Model <input id="aiModel" data-i18n-ph="modelPh" placeholder="Blank = default" /></label>
+      <label data-i18n="baseUrl">Base URL <input id="aiBaseUrl" data-i18n-ph="baseUrlPh" placeholder="OpenAI-compatible or Ollama only" /></label>
+      <label data-i18n="apiKey">API key <input id="aiKey" type="password" data-i18n-ph="apiKeyPh" placeholder="Stored in this browser only" /></label>
+      </div>
+      <h3 data-i18n="genCodeTitle">Generated code</h3>
+      <label data-i18n="appiumUrl">Appium server URL used in scripts <input id="appiumUrl" data-i18n-ph="appiumUrlPh" placeholder="http://127.0.0.1:4723" /></label>
+      <h3 data-i18n="liveSessions">Live sessions</h3>
+      <label data-i18n="remoteServer">Remote Appium server (optional) <input id="sessionServerUrl" data-i18n-ph="remoteServerPh" placeholder="Blank = built-in Appium MCP drivers (recommended)" /></label>
+      <div id="claudeBox" class="hidden">
+        <h3 data-i18n="useClaude">Use with Claude</h3>
+        <p class="muted" data-i18n="claudeDesc">The helper shares its Appium MCP server, including your live session and saved tests, while this tab is open. In Claude Code run:</p>
+        <div class="row gap"><code id="claudeCmd" class="cmd"></code><button id="copyClaude" class="small" data-i18n="copy">Copy</button></div>
+        <p class="muted" data-i18n="claudeDesc2">Then ask, for example: “replay my Login flow test, fix any broken locators, and write it as a pytest test”.</p>
+        <p class="muted" data-i18n="claudeDesc3">Claude Desktop, Cursor or VS Code (works without the browser) — add to the MCP config:</p>
+        <div class="row gap"><pre id="claudeDesktop" class="cmd"></pre><button id="copyClaudeDesktop" class="small" data-i18n="copy">Copy</button></div>
+      </div>
+      <h3 data-i18n="helperManual">Helper (manual connection)</h3>
+      <p class="muted" data-i18n="helperManualDesc">Only needed if you start the helper yourself with <code>node companion/server.js</code>.</p>
+      <label data-i18n="helperUrl">Helper URL <input id="helperUrl" data-i18n-ph="helperUrlPh" placeholder="http://127.0.0.1:4799" /></label>
+      <label data-i18n="pairCode">Pairing code <input id="helperToken" /></label>
+      <div class="row gap"><button value="save" class="primary" data-i18n="save">Save</button><button value="cancel" class="ghost" data-i18n="cancel">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="helperDlg">
+    <h2 data-i18n="helperDlgTitle">配置 Native Messaging 桥</h2>
+    <p data-i18n="helperDlgDesc">Android / HarmonyOS 设备通过本机 adb / hdc 命令行工具与扩展通信。需要先注册 Native Messaging 桥，扩展才能调用这些工具。</p>
+    <div id="helperDownloads" class="downloads"></div>
+    <ol id="helperSteps">
+      <li data-i18n="helperStep1">安装 Python 和 adb / hdc，确保命令已加入 PATH（或设置 ADB_PATH / HDC_PATH 环境变量）。</li>
+      <li><b data-i18n="helperStep2a">编辑桥配置文件</b>，<span data-i18n="helperStep2b">companion/adb_bridge.json 和 companion/hdc_bridge.json，将 allowed_origins 中的扩展 ID 替换为当前扩展 ID，path 改为本机脚本的绝对路径。</span>
+        <ul class="small-text">
+          <li data-i18n="helperStep2Mac">macOS / Linux：将 manifest 放入 ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/（或对应浏览器目录），确保 path 指向可执行的 Python 脚本。</li>
+          <li data-i18n="helperStep2Win">Windows：双击 companion/register-adb-bridge.reg 和 companion/register-hdc-bridge.reg 导入注册表。</li>
+        </ul></li>
+      <li data-i18n="helperStep3">重新加载扩展并连接设备。Android 选择 Android USB，鸿蒙切换到 HarmonyOS 标签。</li>
+    </ol>
+    <details class="trouble"><summary data-i18n="helperTrouble">配置后仍无法连接？</summary>
+      <ol class="small-text">
+        <li data-i18n="helperTrouble1">确认 Python 可执行：在 PowerShell / 终端运行 python --version。</li>
+        <li data-i18n="helperTrouble2">确认 adb / hdc 已加入 PATH，或设置 ADB_PATH / HDC_PATH 环境变量。</li>
+        <li data-i18n="helperTrouble3">检查 allowed_origins 是否包含当前扩展 ID，path 是否指向存在的脚本文件。</li>
+        <li data-i18n="helperTrouble4">仍然卡住？请参阅 <a href="https://blog.bigworldxld.dpdns.org/app_ui_recorder/READEME.md" target="_blank" rel="noopener">配置指南</a>。</li>
+      </ol>
+    </details>
+    <p class="muted small-text" data-i18n="helperNote2">iPhone 需要桌面 helper（Appium MCP 引擎）；Android / HarmonyOS 只需配置 Native Messaging 桥即可使用录制、回放和终端功能。</p>
+    <details id="helperDev"><summary data-i18n="helperDevSummary">手动配置（不使用安装脚本）</summary>
+      <p class="muted" data-i18n="helperDevDesc">参考项目目录中的 README.md §2.2 完成手动配置。</p>
+    </details>
+    <form method="dialog" class="row gap"><button type="button" id="helperRecheck" class="primary" data-i18n="helperRecheck">重新检查</button><button class="ghost" data-i18n="close">关闭</button></form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+  <dialog id="iosDlg" class="ios-dlg">
+    <div class="ios-head"><h3>📱 Connect an iPhone</h3><button id="iosClose" class="ghost small" title="Close">✕</button></div>
+    <div class="row gap wrap"><label class="inline">iPhone <select id="iosPhone"><option value="">Looking for iPhones…</option></select></label>
+      <button id="iosRecheck" class="small">↻ Re-check</button><span id="iosAuto" class="muted small-text">Checks again every few seconds.</span></div>
+    <ul id="iosSteps" class="ios-steps"></ul>
+    <div id="iosProfiles" class="ios-profiles hidden"></div>
+    <p id="iosMsg" class="msg"></p>
+    <div class="row gap end"><button id="iosConnect" class="primary" disabled>Connect</button></div>
+  </dialog>
+  <dialog id="simDlg" class="sim-dlg">
+    <div class="ios-head"><h3 id="simTitle">📐 Choose a phone</h3><button id="simClose" class="ghost small" title="Close">✕</button></div>
+    <div class="row gap wrap">
+      <input id="simSearch" placeholder="Search: iPhone 16, Galaxy, Fold, Duo, 360…" autocomplete="off" />
+      <div id="simFilters" class="seg small-seg">
+        <button data-f="all" class="active">All</button><button data-f="iphone" data-os="ios">iPhone</button><button data-f="Google" data-os="android">Pixel</button><button data-f="Samsung" data-os="android">Samsung</button><button data-f="fold" data-os="android">Foldable &amp; dual</button><button data-f="tablet">Tablets</button><button data-f="other" data-os="android">Other</button>
+      </div>
+    </div>
+    <div id="simList" class="sim-list"></div>
+    <div id="simPick" class="sim-pick hidden">
+      <div><b id="simPickName"></b> <span id="simPickDesc" class="muted small-text"></span></div>
+      <div id="simModes" class="row gap wrap"></div>
+      <p id="simNote" class="muted small-text"></p>
+    </div>
+    <details id="simCustomBox" class="sim-custom"><summary>Custom size</summary>
+      <div class="row gap wrap">
+        <label class="inline">Width <input id="simW" type="number" min="200" max="8000" placeholder="1080" /></label>
+        <label class="inline">Height <input id="simH" type="number" min="200" max="8000" placeholder="2400" /></label>
+        <label class="inline">Density <input id="simD" type="number" min="72" max="1000" placeholder="420" /> dpi</label>
+        <button id="simCustomUse" class="small">Use this size</button>
+      </div>
+    </details>
+    <p id="simMsg" class="msg"></p>
+    <div class="row gap end">
+      <span id="simWhere" class="row gap"></span>
+      <button id="simApply" class="primary" disabled>Show this phone</button>
+    </div>
+  </dialog>
+  <script src="dist/recorder.js"></script>
+</body>
+</html>

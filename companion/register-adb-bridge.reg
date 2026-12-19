@@ -1,0 +1,5 @@
+Windows Registry Editor Version 5.00
+
+; Replace YOUR_EXTENSION_ID in adb_bridge.json before importing.
+[HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\com.mobiletestrecorder.adb]
+@="C:\\Users\\duxu\\Desktop\\ai_eval\\app_ui_recorder\\companion\\adb_bridge.json"

@@ -1,0 +1,44 @@
+{
+   "action": {
+      "default_icon": {
+         "16": "icons/icon16.png",
+         "32": "icons/icon32.png"
+      },
+      "default_title": "Phone view of this page · Mobile Test Recorder"
+   },
+   "background": {
+      "service_worker": "background.js"
+   },
+   "content_scripts": [ {
+      "js": [ "web/launcher.js" ],
+      "matches": [ "http://*/*", "https://*/*" ],
+      "run_at": "document_idle"
+   }, {
+      "all_frames": true,
+      "js": [ "web/emulate.js" ],
+      "matches": [ "http://*/*", "https://*/*" ],
+      "run_at": "document_start",
+      "world": "MAIN"
+   }, {
+      "all_frames": true,
+      "js": [ "web/agent.js" ],
+      "matches": [ "http://*/*", "https://*/*" ],
+      "run_at": "document_start"
+   } ],
+   "description": "Record, inspect and run APP UI tests on Android and iOS from your browser. Export scripts for Appium, WebdriverIO and more.",
+   "host_permissions": [ "http://127.0.0.1/*", "http://localhost/*", "\u003Call_urls>" ],
+   "icons": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+   },
+   "manifest_version": 3,
+   "minimum_chrome_version": "114",
+   "name": "APP UI Recorder for Android and iOS",
+   "author": "bigworldxld",
+   "permissions": [ "storage", "unlimitedStorage", "nativeMessaging", "scripting", "declarativeNetRequestWithHostAccess", "contextMenus", "activeTab", "clipboardRead", "clipboardWrite" ],
+   "short_name": "APP UI Recorder",
+   "update_url": "https://clients2.google.com/service/update2/crx",
+   "version": "0.6.6"
+}
