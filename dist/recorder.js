@@ -16862,7 +16862,7 @@ h4{margin:0;display:flex;justify-content:space-between}.spec,.muted,figcaption{c
       helperTrouble1: "确认 Python 可执行：在 PowerShell / 终端运行 python --version。",
       helperTrouble2: "确认 adb / hdc 已加入 PATH，或设置 ADB_PATH / HDC_PATH 环境变量。",
       helperTrouble3: "检查 allowed_origins 是否包含当前扩展 ID，path 是否指向存在的脚本文件。",
-      helperTrouble4: "仍然卡住？请参阅 <a href=\"https://blog.bigworldxld.dpdns.org/app_ui_recorder\" target=\"_blank\" rel=\"noopener\">配置指南</a>。",
+      helperTrouble4: "仍然卡住？请参阅 <a href=\"https://blog.bigworldxld.dpdns.org/app_ui_recorder/\" target=\"_blank\" rel=\"noopener\">配置指南</a>。",
       helperNote2: "iPhone 需要桌面 helper（Appium MCP 引擎）；Android / HarmonyOS 只需配置 Native Messaging 桥即可使用录制、回放和终端功能。",
       helperDevSummary: "手动配置（不使用安装脚本）",
       helperDevDesc: "参考项目目录中的 README.md §2.2 完成手动配置。",
@@ -17102,7 +17102,7 @@ h4{margin:0;display:flex;justify-content:space-between}.spec,.muted,figcaption{c
       helperTrouble1: "Make sure Python works: run python --version in PowerShell / Terminal.",
       helperTrouble2: "Make sure adb / hdc is in PATH, or set the ADB_PATH / HDC_PATH environment variable.",
       helperTrouble3: "Check that allowed_origins contains your extension ID and that path points to an existing script file.",
-      helperTrouble4: "Still stuck? See the <a href=\"https://blog.bigworldxld.dpdns.org/app_ui_recorder/READEME.md\" target=\"_blank\" rel=\"noopener\">configuration guide</a>.",
+      helperTrouble4: "Still stuck? See the <a href=\"https://blog.bigworldxld.dpdns.org/app_ui_recorder/\" target=\"_blank\" rel=\"noopener\">configuration guide</a>.",
       helperNote2: "iPhones need the desktop helper (Appium MCP engine); Android / HarmonyOS only need the Native Messaging bridge for recording, replay and terminal features.",
       helperDevSummary: "Manual configuration (without install scripts)",
       helperDevDesc: "See README.md §2.2 in the project folder for manual configuration steps.",
@@ -17175,7 +17175,7 @@ h4{margin:0;display:flex;justify-content:space-between}.spec,.muted,figcaption{c
       $("helperSteps").classList.remove("hidden");
       $("helperDev").open = false;
     }
-    box.innerHTML = '<p class="muted">请参阅 <a href="https://blog.bigworldxld.dpdns.org/app_ui_recorder/READEME.md" target="_blank" rel="noopener">配置指南</a> 完成 Native Messaging 桥配置。</p>';
+    box.innerHTML = '<p class="muted">请参阅 <a href="https://blog.bigworldxld.dpdns.org/app_ui_recorder/" target="_blank" rel="noopener">配置指南</a> 完成 Native Messaging 桥配置。</p>';
   }
   var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var S = {
@@ -17261,7 +17261,7 @@ h4{margin:0;display:flex;justify-content:space-between}.spec,.muted,figcaption{c
       chip.className = "chip muted";
       $("helperHow").textContent = "配置步骤与手动配置";
       $("helperHow").className = "ghost small";
-      $("helperDevices").innerHTML = '<span class="muted">Native Messaging \u6865\u672a\u914d\u7f6e \u2014 Android / HarmonyOS \u9700\u8981\u914d\u7f6e\u6865\u624d\u80fd\u8fde\u63a5\u3002\u8bf7\u53c2\u9605 <a href="https://blog.bigworldxld.dpdns.org/app_ui_recorder" target="_blank" rel="noopener">\u914d\u7f6e\u6307\u5357</a> \u5b8c\u6210\u8bbe\u7f6e\u3002</span><div id="helperCardDownloads" class="downloads"></div><button id="helperCardRecheck" class="small" style="width:auto">\u91cd\u65b0\u68c0\u67e5</button>';
+      $("helperDevices").innerHTML = '<span class="muted">Native Messaging \u6865\u672a\u914d\u7f6e \u2014 Android / HarmonyOS \u9700\u8981\u914d\u7f6e\u6865\u624d\u80fd\u8fde\u63a5\u3002\u8bf7\u53c2\u9605 <a href="https://blog.bigworldxld.dpdns.org/app_ui_recorder/" target="_blank" rel="noopener">\u914d\u7f6e\u6307\u5357</a> \u5b8c\u6210\u8bbe\u7f6e\u3002</span><div id="helperCardDownloads" class="downloads"></div><button id="helperCardRecheck" class="small" style="width:auto">\u91cd\u65b0\u68c0\u67e5</button>';
       renderDownloads($("helperCardDownloads"));
       helperProblem();
       watchForHelper();
