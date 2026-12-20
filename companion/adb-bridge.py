@@ -153,7 +153,7 @@ def read_msg():
     return json.loads(sys.stdin.buffer.read(length).decode("utf-8"))
 
 
-MAX_MESSAGE_BYTES = 1000_000
+MAX_MESSAGE_BYTES = 1020_000
 
 
 def send_msg(value):

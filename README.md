@@ -376,6 +376,7 @@ baseline = generators[fw](steps, ctx)        // 模板生成
 - 文本输入流程：ASCII 使用 scrcpy `injectText`；中文、emoji 和其他非 ASCII 文本使用 scrcpy clipboard `setClipboard({ paste: true })`，由手机当前输入框完成粘贴。因此“⌨ 文本输入”模式在 WebUSB 路径下不依赖 `adb shell input text`。
 - 断言和录制仍共用统一驱动：屏幕点击先按坐标解析 XML，再根据当前模式执行 tap、Assert visible、Assert text、Inspect 或 type。
 - 装 App：`installApk()` 用 ADB sync 分块推送到 `/data/local/tmp/mtr-install.apk`，再执行 `pm install -r -t -g`。
+- Shell 终端：连接后「🖥 终端」会自动出现 `设备 shell（WebUSB 直连）` 选项，通过 `adb.subprocess.noneProtocol.pty()` 打开 `shell:` 会话，与投屏共用同一条 ADB 传输，零安装、无额外进程。
 
 ### 4.11 设备检查（Device check）
 
@@ -422,16 +423,22 @@ Native adb 普通 `type` 命令底层是 `adb shell input text`，存在 ASCII/�
 
 ### 4.13 Shell 终端
 
-主界面新增「🖥 终端」页签，让用户直接在浏览器里执行 `adb shell`、`hdc shell` 或本机系统命令，无需打开系统终端。
+主界面新增「🖥 终端」页签，让用户直接在浏览器里执行设备侧 `shell` 或本机系统命令，无需打开系统终端。设备侧命令有两条通道：
 
 ```text
 recorder.html 终端面板
   → dist/recorder.js 终端控制器（termOpen / termRun / termStopSession）
-  → chrome.runtime.connectNative（复用已有 AdbClient / HdcClient 端口）
-  → companion/adb-bridge.py 或 hdc-bridge.py
-  → 常驻子进程：adb shell / hdc shell / cmd.exe /Q /K
-  → 读线程流式回传 stdout/stderr → 页面按 session.id 路由显示
+      ├─ WebUSB 直连（S.driver.kind === "usb"）
+      │    → TermUsbTransport → adb.subprocess.noneProtocol.pty()（shell: 服务）
+      │    → TextDecoderStream 增量解码 output；TextEncoder 写 input；sigint() 发 Ctrl+C
+      └─ Native Messaging（adb / hdc / 本机）
+           → chrome.runtime.connectNative（复用已有 AdbClient / HdcClient 端口）
+           → companion/adb-bridge.py 或 hdc-bridge.py
+           → 常驻子进程：adb shell / hdc shell / cmd.exe / Q / K
+           → 读线程流式回传 stdout/stderr → 页面按 session.id 路由显示
 ```
+
+两条通道用一个统一的传输接口（`open / write / stop / dispose`，以及 `onData / onExit` 回调）封装：`TermUsbTransport` 走 WebUSB pty，`TermNativeTransport` 走桥协议。UI 只需要维护一个输出区和下拉框，切换模式时释放旧传输。
 
 协议在现有 Native Messaging 帧（`{cmd, args, reqId}`）上扩展：
 
@@ -449,8 +456,9 @@ recorder.html 终端面板
 - **编码**：adb/hdc 输出按 UTF-8 增量解码；本机 `cmd.exe` 按系统代码页（如中文 Windows 的 GBK）解码，避免中文乱码。
 - **进程清理**：停止会话或桥进程退出时，Windows 用 `taskkill /T /F` 杀整棵进程树，Unix 用 `killpg`。
 - **输出裁剪**：前端输出缓冲上限 30 万字符，超出后从最旧处截断，防止 `logcat` 等长输出撑爆页面内存。
-- **设备互斥**：当前设备若正被 WebUSB 独占，终端会提示先 Disconnect；否则 adb 可能看不到该设备。
-- **本机命令安全**：首次切换到「本机命令」会弹确认框；每次页面加载只确认一次。
+- **WebUSB pty**：`shell:` 服务自带回显和提示符，因此该模式不再由页面重复 echo；`Ctrl+C` 走 `pty.sigint()`，可以中断 `top`、`logcat`。
+- **设备互斥**：当前设备若正被 WebUSB 独占，Native adb 终端会提示先 Disconnect；需要在本机命令里跑 `adb ...` 时也会给一次提示。
+- **本机命令安全**：首次切换到「本机命令」会弹确认框；每次页面加载只确认一次。WebUSB 模式下本机命令仍走 Native 桥（只需 Python，不需要 adb）。
 
 ---
 
@@ -656,9 +664,10 @@ claude mcp add --transport http mobile-stud http://127.0.0.1:<port>/mcp
 
 主界面「🖥 终端」页签提供三种模式：
 
+- **设备 shell（WebUSB 直连）**：通过 WebUSB 连接 Android 手机后自动出现，固定使用当前连接设备，直接输入命令如 `getprop ro.product.model`、`ls /sdcard`、`top`；零安装，不需要 adb 桥。`Ctrl+C` 可中断长命令。
 - **adb shell（Android）**：选择设备 → 连接 → 直接输入命令，如 `pm list packages -3`、`logcat`、`dumpsys window`。如果已通过 Native adb 连接设备，终端会复用同一个桥进程，不会额外占用资源。
 - **hdc shell（HarmonyOS）**：选择设备 → 连接 → 输入 hdc 支持的 shell 命令。
-- **本机命令**：直接执行电脑上的命令，如 `adb devices`、`ipconfig`、`python --version`。首次使用会弹一次确认。
+- **本机命令**：直接执行电脑上的命令，如 `ipconfig`、`python --version`；WebUSB 模式下该模式同样可用，但需要注册 Native Messaging 桥（只需 Python）。首次使用会弹一次确认。
 
 通用操作：
 
@@ -667,7 +676,7 @@ claude mcp add --transport http mobile-stud http://127.0.0.1:<port>/mcp
 - 点击「⏹ 停止」终止当前会话；点击「清空」清空输出区。
 - 切换模式会自动停止旧会话并清空输出。
 
-注意：如果手机正通过 WebUSB 直连，adb 终端可能看不到该设备，需要先在左侧 Disconnect。
+注意：WebUSB 直连时设备被浏览器独占，本机命令里的 `adb ...` 通常看不到该设备（终端会给一次提示）；需要 adb 访问时先在左侧 Disconnect。
 
 ---
 
@@ -683,6 +692,8 @@ claude mcp add --transport http mobile-stud http://127.0.0.1:<port>/mcp
   非 ASCII（中文、emoji）需走 helper 或 scrcpy 文本注入（投屏模式下会自动用 scrcpy）。
 - Shell 终端：`shell_open` / `shell_write` / `shell_stop` 复用已有 `nativeMessaging` 权限，不新增权限；
   本机命令模式在每次页面加载时首次确认，终端命令只从 recorder 页面发出，不接受内容脚本或网页传入。
+- WebUSB 终端：设备 shell 直接复用页面已授权的 WebUSB ADB 连接（`shell:` pty），不新增任何权限，
+  也不启动本地进程；设备仍处于浏览器独占状态，与 adb server 互斥。
 - iOS：真机免 Xcode 但需免费 Apple ID 签名 WebDriverAgent；iOS 模拟器必须 Mac + Xcode。
 - 网页模式：目标站若以 `frame-ancestors`/JS frame-busting 强制跳出，可能无法在手机框内展示；
   扩展会尝试自动重开，连续两次失败即放弃并提示。
@@ -1013,7 +1024,7 @@ Native bridge 的实现位置是 [adb-bridge.py](file:///Users/duxu/Desktop/app_
 - Android 手机屏幕悬停时会显示设备坐标 `x/y`；坐标通过 `devicePoint()` 按截图/XML 坐标空间和预览缩放比例换算，离开屏幕后自动隐藏。坐标提示使用 `pointer-events: none`，不会拦截点击，也不影响元素 hover 高亮和 Inspector 定位。
 - 滑动按钮在执行前校验设备宽高，并统一计算四方向起止坐标；Native bridge 支持缺少坐标时按 `direction` 兜底计算，校验坐标和速度后执行 `input swipe`。截图响应会携带 PNG 实际 `width/height`，避免因尺寸缺失导致 `Swipe requires numeric x1, y1, x2, y2 and speed`。
 - `manifest.json` 已使用 MV3 可用权限，不包含不支持普通 MV3 扩展的 `sockets` 权限。
-- Shell 终端：`recorder.html` 新增「🖥 终端」页签，`dist/recorder.js` 实现终端控制器（`termOpen/termRun/termStopSession/termRefreshDevices`），支持 adb / hdc / 本机命令三种模式；桥端 `shell_open` / `shell_write` / `shell_stop` 用常驻子进程 + 读线程流式回传输出，Windows 下 `taskkill /T /F` 清理进程树；前端输出缓冲上限 30 万字符，命令历史保存到 `storage.local.termHistory`。
+- Shell 终端：`recorder.html` 新增「🖥 终端」页签，`dist/recorder.js` 实现终端控制器（`termOpen/termRun/termStopSession/termSyncModes/termRefreshDevices`），支持 WebUSB 设备 shell、Native adb、hdc 和本机命令四种模式；WebUSB 走 `shell:` pty（`TermUsbTransport`），Native 走桥的 `shell_open` / `shell_write` / `shell_stop`（`TermNativeTransport`，常驻子进程 + 读线程流式回传，Windows 下 `taskkill /T /F` 清理进程树）；前端输出缓冲上限 30 万字符，命令历史保存到 `storage.local.termHistory`。
 
 ### 当前未实现或不应按现状宣称的功能
 

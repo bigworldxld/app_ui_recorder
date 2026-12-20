@@ -20397,7 +20397,10 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
     }
     if (name === "devcheck") SIM.renderCheckHeader();
     if (name === "clipboard") updateClipboardUI();
-    if (name === "terminal") termRefreshDevices();
+    if (name === "terminal") {
+      termSyncModes();
+      termRefreshDevices();
+    }
   }
   document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
   var SIM = initSimulator({
@@ -20423,16 +20426,15 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
   // ===== shell terminal =====
   var TERM = {
     mode: "adb",
-    client: null,
-    owns: false,
-    listening: null,
+    transport: null,
     session: "term",
     open: false,
     chunks: [],
     size: 0,
     hist: [],
     at: 0,
-    localAck: false
+    localAck: false,
+    usbWarned: false
   };
   var TERM_MAX_CHARS = 30e4;
   function termOut(text) {
@@ -20460,68 +20462,200 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
   function termStatus(text, cls = "") {
     msg("termStatus", text, cls);
   }
-  async function termClient() {
-    if (TERM.client && TERM.client._closed) {
-      TERM.client = null;
-      TERM.owns = false;
-      TERM.listening = null;
-      TERM.open = false;
+  class TermNativeTransport {
+    constructor(mode) {
+      this.mode = mode;
+      this.client = null;
+      this.owns = false;
+      this.listening = null;
+      this.opened = false;
+      this.echo = false;
+      this.onData = null;
+      this.onExit = null;
     }
-    if (TERM.client) return TERM.client;
-    if (TERM.mode === "hdc") {
-      const hdc = await hdcEnsureClient();
-      if (!hdc) throw new Error("hdc 桥不可用：安装 DevEco Studio 或设置 HDC_PATH，并注册 companion/hdc_bridge.json。");
-      TERM.client = hdc;
-      TERM.owns = false;
-      return hdc;
-    }
-    if (S.driver && S.driver.kind === "adb" && S.driver.client) {
-      TERM.client = S.driver.client;
-      TERM.owns = false;
-      return TERM.client;
-    }
-    const adb = await AdbClient.connect();
-    if (!adb) throw new Error("adb 桥不可用：安装 platform-tools，注册 companion/adb_bridge.json 后重新加载扩展。");
-    TERM.client = adb;
-    TERM.owns = true;
-    return adb;
-  }
-  function termListen(client) {
-    if (TERM.listening === client) return;
-    TERM.listening = client;
-    client.port.onMessage.addListener((m) => {
-      if (!m || !m.event || m.id !== TERM.session) return;
-      if (m.event === "out") termOut(m.text || "");
-      else if (m.event === "exit") {
-        TERM.open = false;
-        termOut(`\n[已退出 · code ${m.code}]\n`);
-        termStatus("会话已结束，再次输入命令会自动重连。");
-      } else if (m.event === "error") {
-        termOut(`\n[错误] ${m.error || ""}\n`);
+    async connect() {
+      if (this.client && this.client._closed) {
+        this.client = null;
+        this.owns = false;
+        this.listening = null;
       }
-    });
-    client.port.onDisconnect.addListener(() => {
-      if (TERM.client !== client) return;
-      TERM.open = false;
-      TERM.client = null;
-      TERM.owns = false;
-      TERM.listening = null;
-      termStatus("Native 桥已断开，重新输入命令会自动重连。", "err");
-    });
+      if (this.client) return this.client;
+      if (this.mode === "hdc") {
+        const hdc = await hdcEnsureClient();
+        if (!hdc) throw new Error("hdc 桥不可用：安装 DevEco Studio 或设置 HDC_PATH，并注册 companion/hdc_bridge.json。");
+        this.client = hdc;
+      } else if (S.driver && S.driver.kind === "adb" && S.driver.client) {
+        this.client = S.driver.client;
+      } else {
+        const adb = await AdbClient.connect();
+        if (!adb) {
+          throw new Error(this.mode === "local"
+            ? "本机命令需要注册 Native Messaging 桥（companion/adb_bridge.json），只需 Python，无需安装 adb。"
+            : "adb 桥不可用：安装 platform-tools，注册 companion/adb_bridge.json 后重新加载扩展。");
+        }
+        this.client = adb;
+        this.owns = true;
+      }
+      this.listen();
+      return this.client;
+    }
+    listen() {
+      if (this.listening === this.client) return;
+      this.listening = this.client;
+      const client = this.client;
+      client.port.onMessage.addListener((m) => {
+        if (!m || !m.event || m.id !== TERM.session) return;
+        if (m.event === "out") {
+          if (this.onData) this.onData(m.text || "");
+        } else if (m.event === "exit") {
+          this.opened = false;
+          TERM.open = false;
+          if (TERM.transport === this) TERM.transport = null;
+          if (this.onExit) this.onExit(m.code);
+        } else if (m.event === "error") {
+          if (this.onData) this.onData(`\n[错误] ${m.error || ""}\n`);
+        }
+      });
+      client.port.onDisconnect.addListener(() => {
+        if (this.client !== client) return;
+        this.client = null;
+        this.owns = false;
+        this.listening = null;
+        this.opened = false;
+        if (TERM.transport === this) {
+          TERM.transport = null;
+          TERM.open = false;
+        }
+        termStatus("Native 桥已断开，重新输入命令会自动重连。", "err");
+      });
+    }
+    async open(args) {
+      const client = await this.connect();
+      await client.call("shell_open", args);
+      this.opened = true;
+    }
+    write(text) {
+      return this.client.call("shell_write", { id: TERM.session, text });
+    }
+    async stop() {
+      if (this.client && this.opened) await this.client.call("shell_stop", { id: TERM.session }).catch(() => {
+      });
+      this.opened = false;
+    }
+    dispose() {
+      if (this.client && this.owns) {
+        try {
+          this.client.close();
+        } catch {
+        }
+      }
+      this.client = null;
+      this.owns = false;
+      this.listening = null;
+      this.opened = false;
+    }
+  }
+  class TermUsbTransport {
+    constructor(driver) {
+      this.driver = driver;
+      this.pty = null;
+      this.writer = null;
+      this.opened = false;
+      this.echo = true;
+      this.onData = null;
+      this.onExit = null;
+    }
+    async open() {
+      const adb = this.driver && this.driver.adb;
+      if (!adb) throw new Error("WebUSB 设备未连接：请先在连接页连接手机。");
+      this.pty = await adb.subprocess.noneProtocol.pty();
+      this.writer = this.pty.input.getWriter();
+      this.opened = true;
+      this.pty.exited.then(() => {
+        this.opened = false;
+        if (TERM.transport === this) {
+          TERM.transport = null;
+          TERM.open = false;
+        }
+        if (this.onExit) this.onExit(0);
+      }).catch(() => {
+      });
+      this.read();
+    }
+    async read() {
+      const reader = this.pty.output.pipeThrough(new TextDecoderStream()).getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value && this.onData) this.onData(value);
+        }
+      } catch {
+      }
+    }
+    write(text) {
+      return this.writer.write(new TextEncoder().encode(text));
+    }
+    sigint() {
+      return this.pty ? this.pty.sigint() : Promise.resolve();
+    }
+    async stop() {
+      if (!this.pty) return;
+      try {
+        await this.pty.kill();
+      } catch {
+      }
+      this.opened = false;
+      this.pty = null;
+      this.writer = null;
+    }
+    dispose() {
+      this.stop();
+    }
+  }
+  function termModeLabel(mode) {
+    if (mode === "usb") return "设备 shell（WebUSB 直连）";
+    if (mode === "local") return "本机命令";
+    if (mode === "hdc") return "hdc shell";
+    return "adb shell";
+  }
+  function termSyncModes() {
+    const sel = $("termMode");
+    const usb = S.driver && S.driver.kind === "usb" ? S.driver : null;
+    const existing = sel.querySelector('option[value="usb"]');
+    if (usb) {
+      const label = `设备 shell（WebUSB 直连 · ${usb.serial || "USB"}）`;
+      if (existing) existing.textContent = label;
+      else sel.insertBefore(new Option(label, "usb"), sel.firstChild);
+      if (TERM.mode === "adb" || TERM.mode === "hdc") TERM.mode = "usb";
+    } else {
+      if (existing) existing.remove();
+      if (TERM.mode === "usb") TERM.mode = "adb";
+    }
+    sel.value = TERM.mode;
+  }
+  function termMakeTransport() {
+    if (TERM.mode === "usb") {
+      if (!S.driver || S.driver.kind !== "usb") throw new Error("当前没有 WebUSB 设备连接：请先在连接页连接手机。");
+      return new TermUsbTransport(S.driver);
+    }
+    return new TermNativeTransport(TERM.mode);
   }
   async function termRefreshDevices(force) {
     const sel = $("termDevice");
     const local = TERM.mode === "local";
-    sel.classList.toggle("hidden", local);
+    const usb = TERM.mode === "usb";
+    sel.classList.toggle("hidden", local || usb);
     $("termCwd").classList.toggle("hidden", !local);
-    if (local) return;
-    if (!force && !TERM.client && !(S.driver && S.driver.client)) {
+    if (local || usb) return;
+    if (!force && !(S.driver && S.driver.client)) {
       sel.innerHTML = '<option value="">— 点“连接”加载设备 —</option>';
       return;
     }
     try {
-      const client = await termClient();
-      termListen(client);
+      let client = S.driver && S.driver.client;
+      if (!client) client = TERM.mode === "hdc" ? await hdcEnsureClient() : await AdbClient.connect();
+      if (!client) throw new Error("桥不可用：请先注册 Native Messaging 桥。");
       const devices = await client.call("list").catch(() => []);
       const keep = sel.value;
       sel.innerHTML = '<option value="">— 默认设备 —</option>';
@@ -20534,53 +20668,59 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
     }
   }
   async function termOpen() {
-    if (TERM.open) return true;
+    if (TERM.open && TERM.transport) return true;
     if (TERM.mode === "local" && !TERM.localAck) {
       if (!confirm("本机命令会直接在你的电脑上执行，可能修改或删除文件。确定继续？")) return false;
       TERM.localAck = true;
     }
-    const client = await termClient();
-    termListen(client);
+    const transport = termMakeTransport();
+    transport.onData = (text) => termOut(text);
+    transport.onExit = () => termOut("\n[会话已结束]\n");
     const args = { id: TERM.session, mode: TERM.mode };
     if (TERM.mode === "local") {
       const cwd = $("termCwd").value.trim();
       if (cwd) args.cwd = cwd;
       store.set("termCwd", cwd).catch(() => {
       });
-    } else {
+    } else if (TERM.mode !== "usb") {
       const target = $("termDevice").value;
       if (target) args.target = target;
     }
-    if (TERM.mode === "adb" && S.driver && S.driver.kind === "usb") termStatus("提示：当前手机正被 WebUSB 独占，adb 可能看不到它；需要时先在左侧 Disconnect。");
-    await client.call("shell_open", args);
+    await transport.open(args);
+    TERM.transport = transport;
     TERM.open = true;
-    const label = TERM.mode === "local" ? "本机命令" : `${TERM.mode} · ${args.target || "默认设备"}`;
+    const label = TERM.mode === "usb" ? `${termModeLabel("usb")} · ${S.driver.serial || ""}`.trim() : TERM.mode === "local" ? termModeLabel("local") : `${termModeLabel(TERM.mode)} · ${args.target || "默认设备"}`;
     termStatus(`已连接：${label}`, "ok");
     return true;
   }
   async function termRun(cmd) {
     if (!await termOpen()) return;
-    termOut(`\n${TERM.mode === "local" ? ">" : "$"} ${cmd}\n`);
-    await TERM.client.call("shell_write", { id: TERM.session, text: cmd + (TERM.mode === "local" ? "\r\n" : "\n") });
+    const transport = TERM.transport;
+    if (!transport.echo) termOut(`\n${TERM.mode === "local" ? ">" : "$"} ${cmd}\n`);
+    if (TERM.mode === "local" && /^adb(\s|$)/i.test(cmd) && S.driver && S.driver.kind === "usb" && !TERM.usbWarned) {
+      TERM.usbWarned = true;
+      termOut("[提示] 当前手机被 WebUSB 独占，adb 命令可能看不到设备；需要时先在左侧 Disconnect。\n");
+    }
+    await transport.write(cmd + (TERM.mode === "local" ? "\r\n" : "\n"));
   }
   async function termStopSession() {
-    if (TERM.client && TERM.open) await TERM.client.call("shell_stop", { id: TERM.session }).catch(() => {
+    if (TERM.transport) await TERM.transport.stop().catch(() => {
     });
     TERM.open = false;
   }
-  function termResetClient() {
-    if (TERM.client && TERM.owns) {
+  function termDisposeTransport() {
+    if (TERM.transport) {
       try {
-        TERM.client.close();
+        TERM.transport.dispose();
       } catch {
       }
     }
-    TERM.client = null;
-    TERM.owns = false;
-    TERM.listening = null;
+    TERM.transport = null;
     TERM.open = false;
+    TERM.usbWarned = false;
   }
   $("termConnect").onclick = () => guard(async () => {
+    termSyncModes();
     await termStopSession();
     await termRefreshDevices(true);
     await termOpen();
@@ -20598,18 +20738,24 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
     (async () => {
       await termStopSession().catch(() => {
       });
-      termResetClient();
+      termDisposeTransport();
       TERM.mode = $("termMode").value;
       TERM.chunks = [];
       TERM.size = 0;
       $("termOut").textContent = "";
       store.set("termMode", TERM.mode).catch(() => {
       });
-      termStatus(TERM.mode === "local" ? "本机命令会在你的电脑上直接执行。" : "选择设备后点“连接”。");
+      termStatus(TERM.mode === "local" ? "本机命令会在你的电脑上直接执行。" : TERM.mode === "usb" ? "已选择 WebUSB 直连设备，输入命令即可执行。" : "选择设备后点“连接”。");
       await termRefreshDevices();
     })();
   };
   $("termInput").addEventListener("keydown", async (e) => {
+    if (e.ctrlKey && (e.key === "c" || e.key === "C") && TERM.mode === "usb" && TERM.transport && TERM.transport.sigint) {
+      e.preventDefault();
+      await TERM.transport.sigint().catch(() => {
+      });
+      return;
+    }
     if (e.key === "Enter") {
       const cmd = $("termInput").value.trim();
       if (!cmd) return;
@@ -20641,6 +20787,7 @@ ${(tc.steps || []).map((st, i) => `${i + 1}. ${st.action}${st.expected ? ` \u201
       $("termMode").value = mode;
     }
     $("termCwd").value = await store.get("termCwd") || "";
+    termSyncModes();
     await termRefreshDevices();
   })();
   // ===== end shell terminal =====
